@@ -8,7 +8,8 @@ Pod=backup.pod
 Image=docker.io/rclone/rclone:1.76
 
 Entrypoint=/bin/sh
-Exec=-c "rclone sync /data/books protondrive:books; rclone sync /data/audiobooks protondrive:audiobooks; rclone sync /data/podman-volumes protondrive:backup/podman"
+# copy, not sync: an unavailable NAS mount would otherwise delete the remote copy
+Exec=-c "rclone copy /data/books protondrive:books && rclone copy /data/audiobooks protondrive:audiobooks && rclone copy /data/podman-volumes protondrive:backup/podman"
 
 EnvironmentFile=./%N.env
 

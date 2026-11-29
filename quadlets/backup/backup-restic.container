@@ -5,7 +5,7 @@ After=network-online.target
 [Container]
 ContainerName=backup-restic
 Pod=backup.pod
-Image=home-services/backup-restic:44-r1
+Image=home-services/backup-restic:44-r2
 
 # Podman socket for stopping/starting pods and exporting volumes
 Mount=type=bind,source=%t/podman/podman.sock,destination=%t/podman/podman.sock,relabel=private

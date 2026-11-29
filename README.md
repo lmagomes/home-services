@@ -242,10 +242,10 @@ just validate
 
 ### Backup & Restore
 
-Backups run from the `backup` pod. The `backup.timer` starts `backup.service` daily at 02:00, which starts `backup-restic.service` and then `backup-rclone.service`.
+Backups run from the `backup` pod. The `backup.timer` starts `backup.service` daily at 02:00, which restarts `backup-restic.service` and then `backup-rclone.service`. (`restart`, not `start`: both are oneshot units with `RemainAfterExit=yes`, so starting them again after the first success would be a no-op.)
 
-- `backup-restic` stops each pod, exports its volumes to `~/podman_volume_backup/`, runs `restic backup` against the configured repositories, and applies a 7 daily / 4 weekly / 6 monthly retention policy.
-- `backup-rclone` syncs the books, audiobooks, and Podman volume backups to the configured rclone remote. The remote is configured in the `backup-rclone-config` volume.
+- `backup-restic` stops each pod, exports its volumes to `~/podman_volume_backup/`, runs `restic backup` against the configured repositories, applies a 7 daily / 4 weekly / 6 monthly retention policy, and then deletes the staging tarballs. If one export fails, the pod is restarted before the script exits so nothing is left down.
+- `backup-rclone` copies the books, audiobooks, and Podman volume backups to the configured rclone remote. It uses `rclone copy`, not `sync`, so a missing NAS mount cannot delete the remote copy. The remote is configured in the `backup-rclone-config` volume.
 
 Run a backup manually:
 

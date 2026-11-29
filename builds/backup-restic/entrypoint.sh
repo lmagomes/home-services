@@ -47,6 +47,8 @@ for pod in $(podman pod ls --format "{{.Name}}"); do
     # Stop the pod
     echo "Stopping pod: $pod"
     podman pod stop "$pod"
+    # A failure below must not leave the service down until someone notices
+    trap 'echo "❗ Restarting $pod after failure" >&2; podman pod start "$pod" || true' EXIT
 
     # Export non-skipped volumes
     for volume in "${volume_list[@]}"; do
@@ -67,7 +69,8 @@ for pod in $(podman pod ls --format "{{.Name}}"); do
         fi
     done
 
-    # Restart the pod
+    # Restart the pod (trap is cleared first so a failed start is not retried twice)
+    trap - EXIT
     echo "Starting pod: $pod"
     podman pod start "$pod"
 done
@@ -81,3 +84,7 @@ restic -r "$RESTIC_BOOKS_REPO" forget --prune --keep-daily 7 --keep-weekly 4 --k
 
 restic -r "$RESTIC_AUDIOBOOKS_REPO" backup "$AUDIOBOOKS_DIR"
 restic -r "$RESTIC_AUDIOBOOKS_REPO" forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+
+# The tarballs are only a staging copy for restic; keeping them fills the host disk
+echo "🗑️  Removing staging tarballs from $BACKUP_DIR"
+rm -f "$BACKUP_DIR"/*.tar
