@@ -29,10 +29,12 @@ RUN dnf install -y \
     && dnf install lazygit -y \
     && dnf clean all
 
+# cd only for interactive shells: `just` spawns `fish -c` per recipe, and the
+# config-level cd would move every recipe out of the caller's directory.
 RUN usermod -s /usr/bin/fish root && \
     mkdir -p /etc/profile.d && \
     echo 'cd /home/dev' > /etc/profile.d/dev-home.sh && \
-    echo 'cd /home/dev' >> /etc/fish/config.fish
+    echo 'if status is-interactive; cd /home/dev; end' >> /etc/fish/config.fish
 
 COPY sshd_config /etc/ssh/sshd_config.d/50-dev.conf
 COPY entrypoint.fish /entrypoint.fish

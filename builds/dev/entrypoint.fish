@@ -111,6 +111,19 @@ end
 
 pi_web_loop &
 
-openvscode-server --host 0.0.0.0 --port $ide_port --without-connection-token &
+# openvscode-server has no login of its own, and this container holds the SOPS
+# age key and a Forgejo SSH key, so the IDE is only served with a token.
+set token_file /home/dev/.config/openvscode-token
+mkdir -p /home/dev/.config
+if test -n "$OPENVSCODE_TOKEN"
+    printf '%s' "$OPENVSCODE_TOKEN" >$token_file
+else
+    set -l generated (head -c 24 /dev/urandom | base64 | string replace -a '/' '_' | string replace -a '+' '-')
+    printf '%s' "$generated" >$token_file
+    echo "⚠️  OPENVSCODE_TOKEN is not set; IDE token for this run: $generated" >&2
+end
+chmod 600 $token_file
+
+openvscode-server --host 0.0.0.0 --port $ide_port --connection-token-file $token_file &
 
 wait

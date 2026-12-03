@@ -321,6 +321,9 @@ secrets:
 
   # SOPS age key for secret management inside the container
   dev-sops-age-key: AGE-SECRET-KEY-1...
+
+  # Token for the web IDE (https://code.<domain>/?tkn=<token>)
+  dev-openvscode-token: "<random string>"
 ```
 
 Encode the private key:
@@ -351,7 +354,7 @@ just build-dev
 |---|---|
 | SSH | `ssh -p 2224 root@<host>` |
 | pi Web | `https://pi.<domain>` |
-| IDE | `https://code.<domain>` |
+| IDE | `https://code.<domain>/?tkn=<token>` (token from the `dev-openvscode-token` secret) |
 | Forgejo CLI | `fj --host forgejo.<domain> auth add-key` (one-time, token persists in volume) |
 
 On first SSH login, clone your repos into `/home/dev/projects/`. The home directory is backed by a persistent volume, so code and sessions survive container rebuilds.
@@ -360,7 +363,7 @@ On first SSH login, clone your repos into `/home/dev/projects/`. The home direct
 
 - `/home/dev/.ssh/` — authorized_keys, private key for Forgejo
 - `/home/dev/projects/` — git repositories
-- `/home/dev/.config/` — forgejo-cli auth, sops keys, pi sessions
+- `/home/dev/.config/` — forgejo-cli auth, sops keys, pi sessions, the IDE token file
 - `/home/dev/.ssh-host/` — SSH host keys (avoids fingerprint warnings on rebuilds)
 
 ## Services
