@@ -11,7 +11,6 @@ Image=ghcr.io/goauthentik/server:2026.8.6
 EnvironmentFile=./authentik.env
 EnvironmentFile=./authentik-worker.env
 Secret=authentik-db-password,type=env,target=AUTHENTIK_POSTGRESQL__PASSWORD
-Secret=authentik-db-password,type=env,target=AUTHENTIK_POSTGRESQL__PASSWORD
 Secret=authentik-secret-key,type=env,target=AUTHENTIK_SECRET_KEY
 Secret=authentik-email-username,type=env,target=AUTHENTIK_EMAIL__USERNAME
 Secret=authentik-email-password,type=env,target=AUTHENTIK_EMAIL__PASSWORD

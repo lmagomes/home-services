@@ -9,6 +9,7 @@ Pod=firefly.pod
 Image=docker.io/alpine:3.24.4
 Exec=sh -c 'apk add tzdata && (ln -s /usr/share/zoneinfo/$$TZ /etc/localtime || true) && echo "0 3 * * * wget -qO- http://firefly:8080/api/v1/cron/$$STATIC_CRON_TOKEN;echo" | crontab - && crond -f -L /dev/stdout'
 EnvironmentFile=./firefly.env
+Secret=firefly-static-cron-token,type=env,target=STATIC_CRON_TOKEN
 
 [Service]
 Restart=always

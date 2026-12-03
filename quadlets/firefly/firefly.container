@@ -9,6 +9,7 @@ Image=docker.io/fireflyiii/core:version-6.7.9
 EnvironmentFile=./%N.env
 Secret=firefly-db-password,type=env,target=DB_PASSWORD
 Secret=firefly-app-url,type=env,target=APP_URL
+Secret=firefly-static-cron-token,type=env,target=STATIC_CRON_TOKEN
 Volume=firefly-upload.volume:/var/www/html/storage/upload:Z
 
 [Service]

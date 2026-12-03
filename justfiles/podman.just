@@ -26,15 +26,16 @@ sync-secrets:
 
     # Create or recreate secrets from the file
     for name in $desired_names
-        set -l raw_value (yq -r ".secrets.\"$name\"" $tmp)
+        set -l raw_value (yq -r ".secrets.\"$name\"" $tmp | string collect)
 
         # Strip surrounding double-quotes that SOPS may add
-        set raw_value (string trim -c '"' -- $raw_value)
-        # Convert literal \n to actual newlines (e.g. for PEM keys)
-        set -l value (printf '%b' $raw_value)
+        set raw_value (string trim -c '"' -- "$raw_value" | string collect)
+        # Convert literal \n to actual newlines (e.g. for PEM keys) and keep the
+        # result as one string: fish splits command output on newlines otherwise.
+        set -l value (printf '%b' "$raw_value" | string collect)
 
         if podman secret exists $name
-            set -l current (podman secret inspect --showsecret $name | jq -r '.[0].SecretData')
+            set -l current (podman secret inspect --showsecret $name | jq -r '.[0].SecretData' | string collect)
             if test "$current" = "$value"
                 echo "🔒 Secret $name is up to date, skipping..."
                 continue
@@ -45,7 +46,7 @@ sync-secrets:
             echo "✅ Creating secret $name..."
         end
 
-        printf '%s' $value | podman secret create $name -
+        printf '%s' "$value" | podman secret create $name -
     end
 
     printf '%s\n' $desired_names | sort > $manifest
