@@ -132,6 +132,18 @@ uptime-kuma uses the socket and is configured to point to `/run/podman/podman.so
 
 For direct database connections, add them through the pod (not the individual service), e.g. `postgres://authentik:******@authentik.pod:5432/authentik`.
 
+#### dozzle
+
+Dozzle reads the logs of every container (they contain tokens and connection strings), so `dozzle.<domain>` is behind Authentik via Caddy `forward_auth` against the embedded outpost.
+
+One-time Authentik setup, otherwise the site returns the outpost's error page:
+
+1. Providers → Create → **Proxy Provider**, mode **Forward auth (single application)**, external host `https://dozzle.<domain>`.
+2. Applications → Create → name `Dozzle`, provider = the one above, and give it a policy binding (or it is open to any logged-in Authentik user).
+3. Nothing to do on the outpost: the embedded outpost serves every proxy provider by default. To confirm it has not been restricted, open **Applications → Outposts → authentik Embedded Outpost** and check the **Providers** field — empty means "all".
+
+No new secret or container is needed; Caddy reaches the outpost at `authentik.pod:9000`. To verify after the deploy, `curl -i https://dozzle.<domain>/` should answer `302` towards the Authentik flow instead of `200` with the Dozzle UI.
+
 ### lumo tamer
 
 Lumo tamer is a project that builds an OpenAI API on top of Proton's Lumo. It is mainly used by karakeep to create tags for added links.
