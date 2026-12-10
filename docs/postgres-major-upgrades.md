@@ -29,6 +29,11 @@ systemctl --user restart <service>-pod.service
 
 Non-Postgres deployments are unaffected and never call the script.
 
+A Postgres container that is not running is skipped with a log line instead of
+aborting the deploy: the caller restarts the pod anyway, and one stopped service
+must not stop the remaining pods from picking up their new images. An explicit
+`--new-image` (manual use) still requires a running container.
+
 Because `.forgejo/workflows/build-images.yml` runs
 `just update-podman-images-since` after `just install-quadlets`, merging a
 Renovate major bump migrates the database automatically.

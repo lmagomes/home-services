@@ -150,8 +150,16 @@ for cf in "$DIR"/*.container; do
     fi
   fi
 
-  [ "$(podman inspect -f '{{.State.Running}}' "$NAME")" = true ] \
-    || die "$NAME is not running; start the service first"
+  # A stopped service is not a deploy failure: the caller restarts the pod
+  # afterwards, so skip instead of aborting every remaining migration. An
+  # explicit --new-image is a manual upgrade request and still needs it up.
+  if [ "$(podman inspect -f '{{.State.Running}}' "$NAME")" != true ]; then
+    if [ -n "$NEW_IMAGE" ]; then
+      die "$NAME is not running; start the service first"
+    fi
+    log "skip $NAME: container is not running"
+    continue
+  fi
   for _ in $(seq 1 30); do
     podman exec "$NAME" pg_isready -q 2>/dev/null && break
     sleep 1
