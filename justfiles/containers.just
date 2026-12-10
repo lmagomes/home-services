@@ -1,10 +1,10 @@
 # Justfile for building container images for various services.
 
-# build all images described by builds/*/build.conf without pushing
-build-all:
+# build all images described by builds/*/build.conf (pass true to also push them)
+build-all push="false":
     #!/usr/bin/env fish
     for conf in builds/*/build.conf
-        just build-from-conf $conf false
+        just build-from-conf $conf {{ push }}
     end
 
 # create a container image for transmission
@@ -58,10 +58,6 @@ build-from-conf conf push="true":
     end
     just build-and-push $image (dirname $conf) $strategy "{{ push }}"
 
-# fetch the latest release version from a GitHub repository
-github-latest-version repo:
-    curl -s https://api.github.com/repos/{{ repo }}/releases/latest | jq -r '.tag_name'
-
 # print the clone URL for one of our forgejo repos. The git host and owner are
 # derived from the registry-path secret so no domain appears in tracked files;
 # set git-base-url (e.g. https://example.com/owner) to override the derivation.
@@ -84,12 +80,11 @@ forgejo-repo-url repo:
     echo "https://$parts[1]/$parts[2]/{{ repo }}"
 
 # build and push a container image to the forgejo container registry.
-# version-strategy: "first" (first FROM line), "last" (last FROM line), "github:owner/repo", "rpm:package-name", "upstream-file:<path>", or literal version string.
+# version-strategy: "first" (first FROM line), "last" (last FROM line), "upstream-file:<path>", or literal version string.
 # pass push=false to build and tag locally without pushing or decrypting registry secrets.
 build-and-push image dir version-strategy push="true":
     #!/usr/bin/env fish
     set -l image_version
-    set -l skip_build false
     set -l build_secrets
     set -l secret_file
 
@@ -112,18 +107,6 @@ build-and-push image dir version-strategy push="true":
         set image_version (sed -n 's/^FROM .*:\([^ ]*\).*/\1/p' {{ dir }}/Containerfile | head -1)
     else if test "{{ version-strategy }}" = "last"
         set image_version (sed -n 's/^FROM .*:\([^ ]*\).*/\1/p' {{ dir }}/Containerfile | tail -1)
-    else if string match -q 'github:*' "{{ version-strategy }}"
-        set repo (string replace 'github:' '' "{{ version-strategy }}")
-        set image_version (just github-latest-version $repo)
-    else if string match -q 'rpm:*' "{{ version-strategy }}"
-        set package (string replace 'rpm:' '' "{{ version-strategy }}")
-        echo "🔄 Building {{ image }} with temp tag for RPM version extraction..."
-        podman build $build_secrets -t localhost/{{ image }}:temp {{ dir }}
-        set image_version (podman run --rm localhost/{{ image }}:temp rpm -q --qf '%{VERSION}-%{RELEASE}' $package)
-        podman tag localhost/{{ image }}:temp localhost/{{ image }}:$image_version
-        podman tag localhost/{{ image }}:temp localhost/{{ image }}:latest
-        podman rmi localhost/{{ image }}:temp 2>/dev/null
-        set skip_build true
     else if string match -q 'upstream-file:*' "{{ version-strategy }}"
         set file (string replace 'upstream-file:' '' "{{ version-strategy }}")
         set image_version (cat "{{ dir }}/$file" | string trim)
@@ -136,11 +119,9 @@ build-and-push image dir version-strategy push="true":
         set image_version "$image_version-r$build_version"
     end
 
-    if not $skip_build
-        echo "🔄 Building {{ image }}:$image_version..."
-        podman build $build_secrets --build-arg CACHEBUST=(date +%s) -t localhost/{{ image }}:$image_version {{ dir }}
-        podman tag localhost/{{ image }}:$image_version localhost/{{ image }}:latest
-    end
+    echo "🔄 Building {{ image }}:$image_version..."
+    podman build $build_secrets -t localhost/{{ image }}:$image_version {{ dir }}
+    podman tag localhost/{{ image }}:$image_version localhost/{{ image }}:latest
 
     if test -n "$secret_file"
         rm -f $secret_file
@@ -182,7 +163,7 @@ build-and-push-changed base_ref="":
     end
     if test $base_ok -eq 0
         echo "❗ No usable base ref; building all images."
-        just build-and-push-all
+        just build-all true
         exit 0
     end
 
@@ -204,14 +185,6 @@ build-and-push-changed base_ref="":
         just build-from-conf $conf
     end
 
-# build and push all images to the forgejo container registry
-build-and-push-all:
-    #!/usr/bin/env fish
-    for conf in builds/*/build.conf
-        just build-from-conf $conf
-    end
-
-
 # log in to the forgejo container registry (for CI, uses Actions secrets as env vars)
 registry-login-ci:
     #!/usr/bin/env fish
@@ -219,7 +192,7 @@ registry-login-ci:
     echo "$REGISTRY_TOKEN" | podman login $registry_domain -u "$REGISTRY_USER" --password-stdin
     echo "✅ Logged in to $registry_domain container registry"
 
-# prune old container image versions from the forgejo registry, keeping `latest` and the <keep> most recent versions per image
+# prune old container image versions from the forgejo registry, keeping `latest`, the <keep> most recent versions per image, and every version a quadlet still pins
 prune-registry-images keep="2":
     #!/usr/bin/env fish
     set keep {{ keep }}
@@ -271,13 +244,21 @@ prune-registry-images keep="2":
     end
 
     # every non-latest version beyond the newest `keep` per image is pruned
+    # versions a quadlet still pins are never pruned, even when they are not
+    # among the newest keep: rolling back to an old pinned tag must keep working
+    set refs_file (mktemp)
+    sed -n 's|^Image=home-services/\([^:]*\):\(.*\)$|\1 \2|p' quadlets/*/*.container | sort -u > $refs_file
+
     set delete_file (mktemp)
-    jq -r --arg prefix "$prefix/" --argjson keep $keep '
-        [ .[] | select(.type == "container") | select(.name | startswith($prefix)) ]
+    jq -r --arg prefix "$prefix/" --argjson keep $keep --rawfile refs $refs_file '
+        ($refs | split("\n") | map(select(length > 0))) as $pinned
+        | [ .[] | select(.type == "container") | select(.name | startswith($prefix)) ]
         | group_by(.name)
         | .[]
         | (.[0].name) as $name
+        | ($name | split("/") | last) as $short
         | [ .[] | select(.version != "latest") ]
+        | map(select(("\($short) \(.version)") as $ref | ($pinned | index($ref)) == null))
         | sort_by(.created_at) | reverse
         | .[$keep:]
         | .[]
@@ -287,7 +268,7 @@ prune-registry-images keep="2":
     set total (count (cat $delete_file))
     if test $total -eq 0
         echo "✅ Nothing to prune — every image already has $keep or fewer versions (plus latest)."
-        rm -f $packages_file $delete_file
+        rm -f $packages_file $delete_file $refs_file
         exit 0
     end
 
@@ -309,7 +290,7 @@ prune-registry-images keep="2":
         end
     end
 
-    rm -f $packages_file $delete_file
+    rm -f $packages_file $delete_file $refs_file
 
     echo "✅ Deleted $deleted version(s)."
     if test $failed -gt 0

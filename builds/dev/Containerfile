@@ -1,8 +1,5 @@
 FROM fedora:44
 
-ARG CACHEBUST=1
-RUN echo "cachebust=$CACHEBUST"
-
 # chromium: full browser (not chromium-headless) so pi-web's test/browser/*.mjs
 # checks have CDP and can grant notifications; installs /usr/bin/chromium-browser.
 RUN dnf install -y \
@@ -62,9 +59,9 @@ RUN --mount=type=secret,id=pi-web-repo \
 RUN curl -sSL https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64 -o /usr/local/bin/sops && \
     chmod +x /usr/local/bin/sops
 
-RUN curl -LsSf https://github.com/atuinsh/atuin/releases/latest/download/atuin-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /usr/local/bin
+RUN curl -LsSf https://github.com/atuinsh/atuin/releases/download/v18.27.0/atuin-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /usr/local/bin
 
-RUN npm install -g @earendil-works/pi-coding-agent
+RUN npm install -g @earendil-works/pi-coding-agent@1.9.0
 
 RUN curl -fsSL https://github.com/gitpod-io/openvscode-server/releases/download/openvscode-server-v1.109.5/openvscode-server-v1.109.5-linux-x64.tar.gz \
     | tar -xz -C /usr/local/lib \

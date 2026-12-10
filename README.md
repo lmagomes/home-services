@@ -82,10 +82,10 @@ The alias mapping is generated at deploy time by `just install-quadlets` from th
 To push images to the registry:
 ```bash
 just registry-login            # log in to the Forgejo container registry
-just build-and-push-all        # build and push all images
+just build-all true            # build and push all images
 ```
 
-Old image versions accumulate over time, since each build pushes a new version tag plus `:latest`. To prune them, keeping `latest` and the two most recent version tags per image:
+Old image versions accumulate over time, since each build pushes a new version tag plus `:latest`. To prune them, keeping `latest` and the two most recent version tags per image (versions still referenced by a `.container` file are always kept, so a pinned rollback target never disappears):
 
 ```bash
 just prune-registry-images      # keep latest + 2 versions (default)

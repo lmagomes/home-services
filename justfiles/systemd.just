@@ -58,7 +58,8 @@ install-quadlets:
             end
             set -l dest "{{ systemd-container-dir }}/$basename"
             if test -d $item
-                cp -r $item $dest
+                mkdir -p $dest
+                cp -r $item/. $dest/
             else
                 cp $item $dest
             end

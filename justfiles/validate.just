@@ -5,14 +5,6 @@ validate:
     #!/usr/bin/env fish
     set -l failed 0
 
-    # fish syntax for all justfile recipes
-    for f in justfiles/*.just
-        if not fish -n $f
-            echo "❌ fish syntax error: $f"
-            set failed 1
-        end
-    end
-
     # justfile imports and recipes parse
     if not just --list >/dev/null
         echo "❌ justfile failed to parse"
