@@ -7,6 +7,9 @@ ContainerName=monitor-dozzle
 Pod=monitor.pod
 Image=docker.io/amir20/dozzle:v11.6.2
 EnvironmentFile=./%N.env
+Secret=dozzle-oidc-issuer,type=env,target=DOZZLE_AUTH_OIDC_ISSUER
+Secret=dozzle-oidc-client-id,type=env,target=DOZZLE_AUTH_OIDC_CLIENT_ID
+Secret=dozzle-oidc-client-secret,type=env,target=DOZZLE_AUTH_OIDC_CLIENT_SECRET
 Volume=/run/user/%U/podman/podman.sock:/var/run/docker.sock
 SecurityLabelDisable=true
 

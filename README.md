@@ -134,15 +134,32 @@ For direct database connections, add them through the pod (not the individual se
 
 #### dozzle
 
-Dozzle reads the logs of every container (they contain tokens and connection strings), so `dozzle.<domain>` is behind Authentik via Caddy `forward_auth` against the embedded outpost.
+Dozzle reads the logs of every container (they contain tokens and connection strings), so `dozzle.<domain>` requires a Dozzle login via OIDC against Authentik.
 
-One-time Authentik setup, otherwise the site returns the outpost's error page:
+Authentik setup:
 
-1. Providers → Create → **Proxy Provider**, mode **Forward auth (single application)**, external host `https://dozzle.<domain>`.
-2. Applications → Create → name `Dozzle`, provider = the one above, and give it a policy binding (or it is open to any logged-in Authentik user).
-3. Nothing to do on the outpost: the embedded outpost serves every proxy provider by default. To confirm it has not been restricted, open **Applications → Outposts → authentik Embedded Outpost** and check the **Providers** field — empty means "all".
+1. **Customization → Property Mappings → Create → Scope Mapping**, name `dozzle-roles`, scope name `dozzle_roles`, expression:
+   ```python
+   roles = []
+   if request.user.ak_groups.filter(name="dozzle-admins").exists():
+       roles.append("all")
+   elif request.user.ak_groups.filter(name="dozzle-users").exists():
+       roles.append("download")
+   return {"dozzle_roles": roles}
+   ```
+   Dozzle rejects a login whose roles claim is missing or empty, so every allowed user must be in one of the groups. Roles are `all`, `shell`, `actions`, `download`, `notifications`, `cloud` (`^` subtracts). A user without a `dozzle_filters` claim sees every container; add a second scope mapping with `dozzle_filters` (e.g. `label=com.example.app`) to narrow it.
+2. **Providers → Create → OAuth2/OpenID Provider**, name `dozzle`, client type **Confidential**, client ID `dozzle`, signing key = the self-signed certificate, and attach the `dozzle-roles` scope mapping. Add two entries under **Redirect URIs**:
+   - `https://dozzle.<domain>/api/auth/callback` (type **Authorization**)
+   - `https://dozzle.<domain>/login` (type **Logout**)
+3. **Applications → Create**, name `Dozzle`, provider = the one above, slug `dozzle`, and give it a policy binding (or any logged-in Authentik user can reach it; the roles mapping still decides what they see).
 
-No new secret or container is needed; Caddy reaches the outpost at `authentik.pod:9000`. To verify after the deploy, `curl -i https://dozzle.<domain>/` should answer `302` towards the Authentik flow instead of `200` with the Dozzle UI.
+Secrets (in `.secrets/secrets.yaml`, then `just sync-secrets`):
+
+- `dozzle-oidc-issuer`: `https://authentik.<domain>/application/o/dozzle/` (the URL serving `/.well-known/openid-configuration`; the trailing slash matters)
+- `dozzle-oidc-client-id`: `dozzle`
+- `dozzle-oidc-client-secret`: the provider's client secret
+
+To verify after the deploy, `curl -i https://dozzle.<domain>/` should answer `302` towards Authentik and a browser login should land in the Dozzle UI.
 
 ### lumo tamer
 
