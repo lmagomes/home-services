@@ -148,7 +148,7 @@ Authentik setup:
    return {"dozzle_roles": roles}
    ```
    Dozzle rejects a login whose roles claim is missing or empty, so every allowed user must be in one of the groups. Roles are `all`, `shell`, `actions`, `download`, `notifications`, `cloud` (`^` subtracts). A user without a `dozzle_filters` claim sees every container; add a second scope mapping with `dozzle_filters` (e.g. `label=com.example.app`) to narrow it.
-2. **Providers → Create → OAuth2/OpenID Provider**, name `dozzle`, client type **Confidential**, client ID `dozzle`, signing key = the self-signed certificate, and attach the `dozzle-roles` scope mapping. Add two entries under **Redirect URIs**:
+2. **Providers → Create → OAuth2/OpenID Provider**, name `dozzle`, client type **Confidential**, client ID `dozzle`, signing key = the self-signed certificate. Under **Advanced protocol settings → Scopes**, move the `dozzle-roles` mapping into **Selected Scopes** alongside `openid`, `profile` and `email` — Authentik only releases a scope mapping's claims when the client requests that scope, and `monitor-dozzle.env` sets `DOZZLE_AUTH_OIDC_SCOPES=dozzle_roles` so Dozzle does. Add two entries under **Redirect URIs**:
    - `https://dozzle.<domain>/api/auth/callback` (type **Authorization**)
    - `https://dozzle.<domain>/login` (type **Logout**)
 3. **Applications → Create**, name `Dozzle`, provider = the one above, slug `dozzle`, and give it a policy binding (or any logged-in Authentik user can reach it; the roles mapping still decides what they see).
