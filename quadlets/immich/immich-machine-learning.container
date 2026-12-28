@@ -5,7 +5,7 @@ After=network.target
 [Container]
 Pod=immich.pod
 ContainerName=immich-machine-learning
-Image=ghcr.io/immich-app/immich-machine-learning:v3.3.1
+Image=ghcr.io/immich-app/immich-machine-learning:v3.4.3
 Volume=immich-machine-learning-model-cache.volume:/cache:Z
 EnvironmentFile=./immich.env
 
