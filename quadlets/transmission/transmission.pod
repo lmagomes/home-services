@@ -4,8 +4,9 @@ After=network-online.target
 
 [Pod]
 PodName=transmission.pod
-PublishPort=51413:51413
-PublishPort=51413:51413/udp
+# map host 51413 to container 51414: rootless podman drops outbound UDP sourced from a published host UDP port
+PublishPort=51413:51414
+PublishPort=51413:51414/udp
 Network=services.network
 
 [Install]
