@@ -36,54 +36,50 @@ Read the body thoroughly to understand what needs to be done. Check the comments
 
 ## Working on an issue
 
-### Setup: clone to isolated workspace
+### Setup: worktree for the issue
 
 1. Read the issue body and all comments to fully understand the request
-2. Clone the repository to a temporary working directory so multiple agents can work in parallel without branch conflicts:
+2. Create a git worktree named after the issue so multiple agents can work in parallel without branch conflicts. Use a new branch from main with a `feature/` prefix and a kebab-case name incorporating the issue ID:
    ```
-   git clone "$(git remote get-url origin)" /tmp/opencode-<issue-id>
+   git fetch origin
+   workdir=../issue-<issue-id>
+   git worktree add "$workdir" -b feature/issue-<id>-<short-description> origin/main
    ```
-3. In the temp clone, create a new branch from main with a `feature/` prefix. Use a kebab-case name that describes the change, incorporating the issue ID when available:
-   ```
-   workdir=/tmp/opencode-<issue-id>
-   git checkout main && git pull && git checkout -b feature/issue-<id>-<short-description>
-   ```
-4. Plan the implementation based on the repository conventions (see AGENTS.md)
-5. Implement the changes in the temp clone (all file operations use paths under `/tmp/opencode-<issue-id>/`)
-6. Verify with any available tests or linting
+3. Plan the implementation based on the repository conventions (see AGENTS.md)
+4. Implement the changes in the worktree (all file operations use paths under `$workdir/`)
+5. Verify with any available tests or linting
 
 ### After the work is done
 
-7. Commit the changes with a concise message following the repo's commit style:
+6. Commit the changes with a concise message following the repo's commit style:
    ```
-   workdir=/tmp/opencode-<issue-id>
-   git add -A && git commit -m "<type>: <description>"
+   workdir=../issue-<issue-id>
+   git -C "$workdir" add -A && git -C "$workdir" commit -m "<type>: <description>"
    ```
-8. Push the branch to Forgejo:
+7. Push the branch to Forgejo:
    ```
-   workdir=/tmp/opencode-<issue-id>
-   git push -u origin feature/issue-<id>-<short-description>
+   git -C "$workdir" push -u origin feature/issue-<id>-<short-description>
    ```
-9. Create a pull request. Include `Closes #<id>` in the PR body so the issue is automatically closed when the PR is merged. Use `--autofill` when there is a single commit, or provide `--title` and `--body` explicitly:
+8. Create a pull request. Include `Closes #<id>` in the PR body so the issue is automatically closed when the PR is merged. Use `--autofill` when there is a single commit, or provide `--title` and `--body` explicitly:
    ```
    fj pr create -R origin --head feature/issue-<id>-<short-description> --base main --title "..." --body "Closes #<id>
 
    <description of changes>"
    ```
-10. If the changes introduced new secrets, add a comment on the PR listing exactly what secrets the user needs to add to `.secrets/secrets.yaml`:
-    ```
-    fj pr comment <pr-number> -R origin -m "..."
-    ```
-    Otherwise, comment on the original issue with a summary of the work done:
-    ```
-    fj issue comment <id> -R origin -m "..."
-    ```
+9. If the changes introduced new secrets, add a comment on the PR listing exactly what secrets the user needs to add to `.secrets/secrets.yaml`:
+   ```
+   fj pr comment <pr-number> -R origin -m "..."
+   ```
+   Otherwise, comment on the original issue with a summary of the work done:
+   ```
+   fj issue comment <id> -R origin -m "..."
+   ```
 
 ### After the PR is merged
 
-11. When the user confirms the PR has been merged, clean up the temp clone:
+10. When the user confirms the PR has been merged, clean up the worktree:
     ```
-    rm -rf /tmp/opencode-<issue-id>
+    git worktree remove ../issue-<issue-id>
     ```
 
 ### Container environment note

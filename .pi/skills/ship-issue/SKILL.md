@@ -76,17 +76,17 @@ fj issue create -R origin "<title>" --body "<body>"
 
 Capture the issue number from the returned URL and use it for the branch name and PR body.
 
-### 6. Set up an isolated workspace
+### 6. Set up a worktree for the issue
 
-Clone to a temp directory so parallel agents don't collide on the working tree:
+Create a git worktree named after the issue so parallel agents don't collide on the working tree:
 
 ```
-git clone "$(git remote get-url origin)" /tmp/opencode-<id>
-workdir=/tmp/opencode-<id>
-git checkout main && git pull && git checkout -b feature/issue-<id>-<short-description>
+git fetch origin
+workdir=../issue-<id>
+git worktree add "$workdir" -b feature/issue-<id>-<short-description> origin/main
 ```
 
-All subsequent file operations use paths under `/tmp/opencode-<id>/`.
+All subsequent file operations use paths under `$workdir/`.
 
 ### 7. Implement and verify
 
@@ -97,9 +97,9 @@ Implement the changes following repo conventions (see AGENTS.md). Verify with an
 Commit with a concise message in the repo's style, then push:
 
 ```
-workdir=/tmp/opencode-<id>
-git add -A && git commit -m "<type>: <description>"
-git push -u origin feature/issue-<id>-<short-description>
+workdir=../issue-<id>
+git -C "$workdir" add -A && git -C "$workdir" commit -m "<type>: <description>"
+git -C "$workdir" push -u origin feature/issue-<id>-<short-description>
 ```
 
 ### 9. Open the PR
@@ -133,7 +133,7 @@ Use `--autofill` when there is a single commit.
 When the user confirms the PR is merged, clean up:
 
 ```
-rm -rf /tmp/opencode-<id>
+git worktree remove ../issue-<id>
 ```
 
 ## Container environment note
